@@ -111,7 +111,7 @@ function PitchDeckView({slides,prompt,onBack,onRemix}) {
     window.addEventListener("keydown",fn); return()=>window.removeEventListener("keydown",fn);
   },[slides,idx,prompt,onBack,onRemix]);
   return (
-    <div style={{height:"100vh",display:"flex",flexDirection:"column",padding:"60px 10vw",background:"#000",color:"#fff",fontFamily:"'EB Garamond',Georgia,serif"}}>
+    <div style={{position:"fixed",top:0,left:0,width:"100vw",height:"100vh",display:"flex",flexDirection:"column",padding:"60px 10vw",background:"#000",color:"#fff",fontFamily:"'EB Garamond',Georgia,serif"}}>
       <div style={{display:"flex",gap:"7px",marginBottom:"60px"}}>
         {slides.map((_,i)=><div key={i} onClick={()=>setIdx(i)} style={{width:i===idx?"26px":"7px",height:"7px",borderRadius:"4px",background:i===idx?"#fff":"#151515",cursor:"pointer",transition:"all 0.4s cubic-bezier(.4,0,.2,1)"}}/>)}
       </div>
@@ -144,7 +144,7 @@ function EmailView({data,onBack,onRemix}) {
     window.addEventListener("keydown",fn); return()=>window.removeEventListener("keydown",fn);
   },[data,onBack,onRemix]);
   return (
-    <div style={{height:"100vh",display:"flex",flexDirection:"column",padding:"60px 10vw",background:"#000",color:"#fff",fontFamily:"'EB Garamond',Georgia,serif"}}>
+    <div style={{position:"fixed",top:0,left:0,width:"100vw",height:"100vh",display:"flex",flexDirection:"column",padding:"60px 10vw",background:"#000",color:"#fff",fontFamily:"'EB Garamond',Georgia,serif"}}>
       <div style={{flex:1,display:"flex",flexDirection:"column",maxWidth:"620px",gap:"24px",overflow:"auto"}}>
         <div style={{borderBottom:"1px solid #0a0a0a",paddingBottom:"20px"}}>
           <div style={{fontSize:"10px",color:"#1e1e1e",fontFamily:"monospace",textTransform:"uppercase",letterSpacing:"0.12em",marginBottom:"8px"}}>Subject</div>
@@ -175,7 +175,7 @@ function VisualView({result,onBack,onRemix}) {
     window.addEventListener("keydown",fn); return()=>window.removeEventListener("keydown",fn);
   },[result,onBack,onRemix,posts,story]);
   return (
-    <div style={{height:"100vh",display:"flex",flexDirection:"column",padding:"60px 8vw",background:"#000",color:"#fff",fontFamily:"'EB Garamond',Georgia,serif",overflow:"hidden"}}>
+    <div style={{position:"fixed",top:0,left:0,width:"100vw",height:"100vh",display:"flex",flexDirection:"column",padding:"60px 8vw",background:"#000",color:"#fff",fontFamily:"'EB Garamond',Georgia,serif",overflow:"hidden"}}>
       <div style={{fontSize:"clamp(17px,2vw,23px)",color:"#777",lineHeight:1.7,maxWidth:"680px",marginBottom:"52px",fontStyle:"italic",letterSpacing:"-0.005em",minHeight:"3em"}}>
         {storyOut}<span style={{opacity:0.18,animation:"blink 1s step-end infinite"}}>|</span>
       </div>
@@ -230,25 +230,44 @@ export default function App() {
     setFetching(true);
     setFetchMsg("reading page…");
     try {
-      // jina.ai reader converts any URL to clean markdown — CORS friendly
-      const jinaUrl = "https://r.jina.ai/" + url.trim();
-      const res = await fetch(jinaUrl, { headers: { "Accept": "text/plain" } });
-      if (!res.ok) throw new Error("fetch failed");
-      const text = await res.text();
+      const cleanUrl = url.trim();
+      // Try jina first, fall back to allorigins
+      let text = "";
+      try {
+        const jinaRes = await fetch("https://r.jina.ai/" + cleanUrl, { headers: { "Accept": "text/plain", "X-No-Cache": "true" } });
+        if (jinaRes.ok) text = await jinaRes.text();
+      } catch(e) {}
+
+      if (!text || text.length < 50) {
+        const proxyRes = await fetch("https://api.allorigins.win/get?url=" + encodeURIComponent(cleanUrl));
+        const proxyJson = await proxyRes.json();
+        const html = proxyJson.contents || "";
+        const tmp = document.createElement("div");
+        tmp.innerHTML = html;
+        tmp.querySelectorAll("script,style,nav,header,footer").forEach(el => el.remove());
+        text = (tmp.innerText || tmp.textContent || "").replace(/  +/g, " ").trim();
+      }
+
       const cleaned = text.slice(0, 4000).trim();
       if (cleaned.length < 50) throw new Error("too short");
-      // Title from first line of jina output (usually "Title: ...")
-      const titleLine = cleaned.match(/^Title:\s*(.+)/m);
-      const title = titleLine ? titleLine[1].trim().slice(0, 40) : url.split("/").pop().split("?")[0].slice(0, 40);
+
+      const titleLine = cleaned.match(/Title:\s*(.+)/);
+      const slug = cleanUrl.split("/").pop().split("?")[0].replace(/-[a-f0-9]{32}$/, "").replace(/-/g, " ");
+      const title = (titleLine ? titleLine[1].trim() : slug).slice(0, 40);
+
       setData(cleaned); dataRef.current = cleaned;
-      setSrcLabel(title);
+      setSrcLabel(title || "page");
       setFetching(false); setFetchMsg("");
       setFadeOut(true);
-      setTimeout(()=>{ setFadeOut(false); setStep("prompt"); }, 300);
+      setTimeout(() => { 
+        setFadeOut(false); 
+        setStep("prompt");
+        setTimeout(() => { if(inputRef.current) { inputRef.current.focus(); inputRef.current.click(); } }, 200);
+      }, 300);
     } catch(e) {
       setFetching(false);
       setFetchMsg("couldn't read — paste content directly");
-      setTimeout(()=>setFetchMsg(""), 3000);
+      setTimeout(() => setFetchMsg(""), 3000);
     }
   };
 
@@ -264,9 +283,9 @@ export default function App() {
     const activeType=typeOverride||outTypeRef.current;
     setStep("thinking"); setShowMenu(false);
     try {
-      const res=await fetch("https://api.anthropic.com/v1/messages",{
+      const res=await fetch("/api/v1/messages",{
         method:"POST",
-        headers:{"Content-Type":"application/json"},
+        headers:{"Content-Type":"application/json","x-api-key":import.meta.env.VITE_ANTHROPIC_KEY,"anthropic-dangerous-direct-browser-access":"true"},
         body:JSON.stringify({
           model:"claude-sonnet-4-20250514",max_tokens:1500,
           system:SYSTEM[activeType],
@@ -274,7 +293,7 @@ export default function App() {
         }),
       });
       const json=await res.json();
-      const raw=(json.content&&json.content[0]&&json.content[0].text)||"{}";
+      console.log("API:",JSON.stringify(json).slice(0,300)); const raw=(json.content&&json.content[0]&&json.content[0].text)||"{}"; console.log("RAW:",raw,json);
       const clean=raw.replace(/```json|```/g,"").trim();
       let parsed; try{parsed=JSON.parse(clean);}catch(e){parsed={story:clean};}
       setResult(parsed); setResType(activeType); setStep("reveal");
@@ -318,7 +337,7 @@ export default function App() {
   return (
     <div
       onClick={e=>{ if(!e.defaultPrevented){setShowMenu(false);inputRef.current&&inputRef.current.focus();}}}
-      style={{width:"100%",height:"100vh",background:"#000",position:"relative",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",overflow:"hidden"}}
+      style={{width:"100vw",height:"100vh",background:"#000",position:"fixed",top:0,left:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",overflow:"hidden"}}
     >
       <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet"/>
 
@@ -414,3 +433,4 @@ export default function App() {
     </div>
   );
 }
+console.log('KEY:', import.meta.env.VITE_ANTHROPIC_KEY)
