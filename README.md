@@ -1,16 +1,13 @@
-# React + Vite
+# Prompt OS
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The prompt is the interface.
 
-Currently, two official plugins are available:
+Paste any company data or a URL. Describe what you need. Get a pitch deck, investor email, board update, or team brief — instantly.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+No buttons. No templates. No menus. Just a cursor.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Run locally
+## Built with
+- React + Vite
+- Anthropic Claude API
+- Zero UI libraries
